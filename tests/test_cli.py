@@ -1,18 +1,26 @@
 from __future__ import annotations
 
+import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from codex_insights.cli import (
-    HistoryEntry,
-    SessionStats,
-    analyze_sessions,
-    entrypoint,
-    resolve_output_paths,
-)
+MODULE_PATH = Path(__file__).resolve().parents[1] / "insights" / "scripts" / "codex_insights.py"
+SPEC = importlib.util.spec_from_file_location("codex_insights_script", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC is not None
+assert SPEC.loader is not None
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+
+HistoryEntry = MODULE.HistoryEntry
+SessionStats = MODULE.SessionStats
+analyze_sessions = MODULE.analyze_sessions
+entrypoint = MODULE.entrypoint
+resolve_output_paths = MODULE.resolve_output_paths
 
 
 class OutputPathTests(unittest.TestCase):

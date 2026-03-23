@@ -1,69 +1,80 @@
 # codex-insights
 
-`codex-insights` turns local Codex session artifacts into a structured report. It scans `history.jsonl`, `session_index.jsonl`, and `sessions/**/*.jsonl`, then summarizes repeated themes, retry hotspots, verification gaps, and successful plan-to-implementation loops.
+[![CI](https://github.com/chuntaojun/codex-insights/actions/workflows/ci.yml/badge.svg)](https://github.com/chuntaojun/codex-insights/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-The current implementation is heuristic-first. It is meant to help you spot patterns quickly, not serve as a perfect audit log.
+`codex-insights` is a Codex skill repository. It packages the `insights` skill plus bundled Python scripts that analyze local Codex session artifacts and generate a structured report.
 
-## Features
+The report is heuristic-first: useful for spotting repeated themes, retry hotspots, verification gaps, and successful delivery loops, but not intended to be a perfect audit log.
 
-- CLI-first workflow with Markdown and HTML output
-- Chinese report output by default, with optional English output
-- Detects repeated work themes across sessions
-- Flags retry-heavy commands, missing verification, and over-exploration
-- Highlights successful closed-loop sessions
-- Works directly against local Codex data under `~/.codex` by default
+## Repository Layout
 
-## Installation
-
-```bash
-pip install .
+```text
+insights/
+├── SKILL.md
+├── agents/openai.yaml
+└── scripts/
+    ├── codex_insights.py
+    └── run_insights.py
 ```
 
-Or run it directly from source:
+## Install As A Skill
+
+Copy the `insights/` folder into your Codex skills directory:
 
 ```bash
-PYTHONPATH=src python3 -m codex_insights --days 30 --max-sessions 50
+mkdir -p ~/.codex/skills
+cp -R insights ~/.codex/skills/
 ```
 
-## Usage
+After that, Codex can trigger the skill when the task matches the description in `insights/SKILL.md`.
+
+## Trigger From Codex
+
+Example prompts that should trigger this skill:
+
+- `使用 $insights 技能，分析最近 7 天的本地 Codex 会话`
+- `看下我最近一个月的 Codex 工作模式，有没有重复返工`
+- `Generate a local insights report for my recent Codex sessions`
+
+## Run The Bundled Script Directly
+
+From the skill directory:
 
 ```bash
-insights --days 30 --max-sessions 50
+python3 scripts/run_insights.py --days 30 --max-sessions 50
 ```
+
+Examples:
 
 ```bash
-insights --lang en --days 7 --max-sessions 20
+python3 scripts/run_insights.py --lang en --days 7 --max-sessions 20
+python3 scripts/run_insights.py --format html --open
+python3 scripts/run_insights.py --output ./reports/codex-insights
 ```
 
-```bash
-insights --format html --open
-```
+## What The Skill Reads
 
-```bash
-insights --output ./reports/team-audit --format both
-```
-
-### Options
-
-- `--days`: analysis window in days. Default: `30`
-- `--max-sessions`: maximum number of deduplicated sessions. Default: `50`
-- `--lang`: `zh` or `en`. Default: `zh`
-- `--history-path`: path to `history.jsonl`
-- `--session-index-path`: path to `session_index.jsonl`
-- `--sessions-root`: path to the Codex sessions directory
-- `--format`: `markdown`, `html`, or `both`
-- `--output`: output file path or base path
-- `--open`: open the generated report in the system browser
-
-## Data Sources
-
-By default the tool reads from:
+By default the bundled script reads:
 
 - `~/.codex/history.jsonl`
 - `~/.codex/session_index.jsonl`
 - `~/.codex/sessions/**/*.jsonl`
 
-If your Codex data lives elsewhere, pass explicit paths with the CLI flags above.
+You can override those paths with flags:
+
+- `--history-path`
+- `--session-index-path`
+- `--sessions-root`
+
+Other useful flags:
+
+- `--days`
+- `--max-sessions`
+- `--lang`
+- `--format`
+- `--output`
+- `--open`
 
 ## Output
 
@@ -83,10 +94,9 @@ Reports are written to `./reports/` by default and include:
 Run tests:
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
 ```
 
 ## Privacy
 
-This tool works on local files. Review generated reports before sharing them externally, because session prompts and paths may contain sensitive information.
-
+This skill works on local files. Review generated reports before sharing them externally, because session prompts, paths, and environment details may be sensitive.

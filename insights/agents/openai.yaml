@@ -1,0 +1,5 @@
+interface:
+  display_name: "Insights"
+  short_description: "Analyze recent Codex sessions into a local report"
+  default_prompt: "使用 $insights 技能，分析最近的本地 Codex 会话并生成一份结构化 insights 报告。"
+
