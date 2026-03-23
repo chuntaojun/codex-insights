@@ -34,3 +34,4 @@
 - Updated the root README to explain skill installation, Codex trigger prompts, and direct script usage.
 - Updated tests and CI to validate the bundled skill script directly.
 - Verified with `python3 -m unittest discover -s tests -v`.
+- Added an English-first bilingual README and a synthetic sample report under `examples/`.
