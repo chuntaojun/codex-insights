@@ -35,3 +35,4 @@
 - Updated tests and CI to validate the bundled skill script directly.
 - Verified with `python3 -m unittest discover -s tests -v`.
 - Added an English-first bilingual README and a synthetic sample report under `examples/`.
+- Corrected the README layout to split English and Chinese into `README.md` and `README_zh.md`.
