@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -28,6 +29,31 @@ class OutputPathTests(unittest.TestCase):
         paths = resolve_output_paths("reports/demo", "both")
         self.assertEqual(Path("reports/demo.md"), paths["markdown"])
         self.assertEqual(Path("reports/demo.html"), paths["html"])
+
+
+class ReadmeStructureTests(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def _git_connector_section(self, filename: str) -> str:
+        content = (self.ROOT / filename).read_text(encoding="utf-8")
+        match = re.search(
+            r"^## Git Connector\s*$([\s\S]*?)(?=^## |\Z)",
+            content,
+            flags=re.MULTILINE,
+        )
+        self.assertIsNotNone(match, f"{filename} must contain a Git Connector section")
+        return match.group(0)
+
+    def test_bilingual_git_connector_sections_describe_configuration_ownership(self) -> None:
+        english = self._git_connector_section("README.md")
+        chinese = self._git_connector_section("README_zh.md")
+
+        self.assertRegex(english, r"(?is)service address.*configured globally.*administrator")
+        self.assertRegex(english, r"(?is)each user.*own.*Token")
+        self.assertRegex(english, r"(?is)not configure.*service address.*independently")
+        self.assertRegex(chinese, r"服务地址由管理员统一配置")
+        self.assertRegex(chinese, r"每个用户只保存自己的 Git 访问 Token")
+        self.assertRegex(chinese, r"不能单独配置服务地址")
 
 
 class AnalysisTests(unittest.TestCase):
@@ -65,8 +91,10 @@ class EndToEndTests(unittest.TestCase):
     def test_entrypoint_generates_report_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            session_timestamp = datetime.now(timezone.utc).replace(microsecond=0)
+            session_timestamp_text = session_timestamp.isoformat().replace("+00:00", "Z")
             codex_dir = root / ".codex"
-            sessions_dir = codex_dir / "sessions" / "2026" / "03" / "23"
+            sessions_dir = codex_dir / "sessions" / session_timestamp.strftime("%Y") / session_timestamp.strftime("%m") / session_timestamp.strftime("%d")
             sessions_dir.mkdir(parents=True)
 
             history_path = codex_dir / "history.jsonl"
@@ -84,10 +112,10 @@ class EndToEndTests(unittest.TestCase):
             session_records = [
                 {
                     "type": "session_meta",
-                    "timestamp": "2026-03-23T10:00:00Z",
+                    "timestamp": session_timestamp_text,
                     "payload": {
                         "id": "sess-1",
-                        "timestamp": "2026-03-23T10:00:00Z",
+                        "timestamp": session_timestamp_text,
                         "cwd": "/tmp/project",
                         "source": "codex",
                         "cli_version": "1.0.0",

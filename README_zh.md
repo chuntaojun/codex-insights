@@ -102,6 +102,12 @@ python3 scripts/run_insights.py --output ./reports/codex-insights
 
 仓库里还提供了一个示例报告：[`examples/sample-report.md`](examples/sample-report.md)。
 
+## Git Connector
+
+Git 服务地址由管理员统一配置。每个用户只保存自己的 Git 访问 Token，并使用
+自己的 Token 向管理员配置的服务进行认证。用户不能单独配置服务地址，也不能把
+某个用户的 Token 当作共享或全局配置提供。
+
 ## 开发
 
 运行测试：
