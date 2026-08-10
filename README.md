@@ -95,6 +95,14 @@ Reports are written to `./reports/` by default and include:
 
 A synthetic example is available at [`examples/sample-report.md`](examples/sample-report.md).
 
+## Git Connector
+
+The Git service address is configured globally by an administrator. Each user stores
+only that user's own Git access Token and authenticates against the administrator-
+configured service with that Token. Users do not configure the service address
+independently, and a user's Token must not be presented as shared or global
+configuration.
+
 ## Development
 
 Run tests:
