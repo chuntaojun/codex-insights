@@ -5,7 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "insights" / "scripts" / "codex_insights.py"
@@ -66,7 +66,8 @@ class EndToEndTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             codex_dir = root / ".codex"
-            sessions_dir = codex_dir / "sessions" / "2026" / "03" / "23"
+            started_at = datetime.now(timezone.utc).replace(microsecond=0)
+            sessions_dir = codex_dir / "sessions" / started_at.strftime("%Y/%m/%d")
             sessions_dir.mkdir(parents=True)
 
             history_path = codex_dir / "history.jsonl"
@@ -84,10 +85,10 @@ class EndToEndTests(unittest.TestCase):
             session_records = [
                 {
                     "type": "session_meta",
-                    "timestamp": "2026-03-23T10:00:00Z",
+                    "timestamp": started_at.isoformat().replace("+00:00", "Z"),
                     "payload": {
                         "id": "sess-1",
-                        "timestamp": "2026-03-23T10:00:00Z",
+                        "timestamp": started_at.isoformat().replace("+00:00", "Z"),
                         "cwd": "/tmp/project",
                         "source": "codex",
                         "cli_version": "1.0.0",
@@ -95,7 +96,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:01:00Z",
+                    "timestamp": (started_at + timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
                     "payload": {
                         "type": "function_call",
                         "name": "update_plan",
@@ -105,7 +106,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:02:00Z",
+                    "timestamp": (started_at + timedelta(minutes=2)).isoformat().replace("+00:00", "Z"),
                     "payload": {
                         "type": "function_call",
                         "name": "apply_patch",
@@ -115,7 +116,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:03:00Z",
+                    "timestamp": (started_at + timedelta(minutes=3)).isoformat().replace("+00:00", "Z"),
                     "payload": {
                         "type": "function_call",
                         "name": "exec_command",
@@ -125,7 +126,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:04:00Z",
+                    "timestamp": (started_at + timedelta(minutes=4)).isoformat().replace("+00:00", "Z"),
                     "payload": {
                         "type": "function_call_output",
                         "call_id": "call-test",
