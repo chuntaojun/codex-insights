@@ -5,8 +5,9 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "insights" / "scripts" / "codex_insights.py"
 SPEC = importlib.util.spec_from_file_location("codex_insights_script", MODULE_PATH)
@@ -20,7 +21,18 @@ HistoryEntry = MODULE.HistoryEntry
 SessionStats = MODULE.SessionStats
 analyze_sessions = MODULE.analyze_sessions
 entrypoint = MODULE.entrypoint
+parse_sessions = MODULE.parse_sessions
 resolve_output_paths = MODULE.resolve_output_paths
+
+FIXED_NOW = datetime(2030, 1, 15, 12, 0, tzinfo=timezone.utc)
+
+
+class FixedDateTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        if tz is None:
+            return FIXED_NOW.replace(tzinfo=None)
+        return FIXED_NOW.astimezone(tz)
 
 
 class OutputPathTests(unittest.TestCase):
@@ -61,12 +73,44 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(1, len(report.success_sessions))
 
 
+class SessionParsingTests(unittest.TestCase):
+    def test_parse_sessions_includes_cutoff_and_excludes_earlier_session(self) -> None:
+        days = 30
+        cutoff = FIXED_NOW - timedelta(days=days)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = []
+            for session_id, started_at in (
+                ("at-cutoff", cutoff),
+                ("before-cutoff", cutoff - timedelta(microseconds=1)),
+            ):
+                path = root / f"{session_id}.jsonl"
+                record = {
+                    "type": "session_meta",
+                    "timestamp": started_at.isoformat(),
+                    "payload": {
+                        "id": session_id,
+                        "timestamp": started_at.isoformat(),
+                    },
+                }
+                path.write_text(json.dumps(record), encoding="utf-8")
+                paths.append(path)
+
+            with patch.object(MODULE, "datetime", FixedDateTime):
+                sessions = parse_sessions(paths, {}, {}, days=days, max_sessions=10)
+
+        self.assertEqual(["at-cutoff"], [session.session_id for session in sessions])
+
+
 class EndToEndTests(unittest.TestCase):
     def test_entrypoint_generates_report_files(self) -> None:
+        started_at = FIXED_NOW - timedelta(days=1)
+
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             codex_dir = root / ".codex"
-            sessions_dir = codex_dir / "sessions" / "2026" / "03" / "23"
+            sessions_dir = codex_dir / "sessions" / "2030" / "01" / "14"
             sessions_dir.mkdir(parents=True)
 
             history_path = codex_dir / "history.jsonl"
@@ -84,10 +128,10 @@ class EndToEndTests(unittest.TestCase):
             session_records = [
                 {
                     "type": "session_meta",
-                    "timestamp": "2026-03-23T10:00:00Z",
+                    "timestamp": started_at.isoformat(),
                     "payload": {
                         "id": "sess-1",
-                        "timestamp": "2026-03-23T10:00:00Z",
+                        "timestamp": started_at.isoformat(),
                         "cwd": "/tmp/project",
                         "source": "codex",
                         "cli_version": "1.0.0",
@@ -95,7 +139,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:01:00Z",
+                    "timestamp": (started_at + timedelta(minutes=1)).isoformat(),
                     "payload": {
                         "type": "function_call",
                         "name": "update_plan",
@@ -105,7 +149,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:02:00Z",
+                    "timestamp": (started_at + timedelta(minutes=2)).isoformat(),
                     "payload": {
                         "type": "function_call",
                         "name": "apply_patch",
@@ -115,7 +159,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:03:00Z",
+                    "timestamp": (started_at + timedelta(minutes=3)).isoformat(),
                     "payload": {
                         "type": "function_call",
                         "name": "exec_command",
@@ -125,7 +169,7 @@ class EndToEndTests(unittest.TestCase):
                 },
                 {
                     "type": "response_item",
-                    "timestamp": "2026-03-23T10:04:00Z",
+                    "timestamp": (started_at + timedelta(minutes=4)).isoformat(),
                     "payload": {
                         "type": "function_call_output",
                         "call_id": "call-test",
@@ -138,24 +182,25 @@ class EndToEndTests(unittest.TestCase):
             session_index_path.write_text("\n".join(json.dumps(item) for item in session_index_records), encoding="utf-8")
             session_path.write_text("\n".join(json.dumps(item) for item in session_records), encoding="utf-8")
 
-            code = entrypoint(
-                [
-                    "--days",
-                    "30",
-                    "--max-sessions",
-                    "10",
-                    "--format",
-                    "both",
-                    "--history-path",
-                    str(history_path),
-                    "--session-index-path",
-                    str(session_index_path),
-                    "--sessions-root",
-                    str(codex_dir / "sessions"),
-                    "--output",
-                    str(output_base),
-                ]
-            )
+            with patch.object(MODULE, "datetime", FixedDateTime):
+                code = entrypoint(
+                    [
+                        "--days",
+                        "30",
+                        "--max-sessions",
+                        "10",
+                        "--format",
+                        "both",
+                        "--history-path",
+                        str(history_path),
+                        "--session-index-path",
+                        str(session_index_path),
+                        "--sessions-root",
+                        str(codex_dir / "sessions"),
+                        "--output",
+                        str(output_base),
+                    ]
+                )
 
             self.assertEqual(0, code)
             self.assertTrue(output_base.with_suffix(".md").exists())
