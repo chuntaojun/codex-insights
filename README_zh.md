@@ -102,6 +102,10 @@ python3 scripts/run_insights.py --output ./reports/codex-insights
 
 仓库里还提供了一个示例报告：[`examples/sample-report.md`](examples/sample-report.md)。
 
+## Git Connector
+
+失败的 Stage 重新执行前，会自动刷新当前用户的最新 Token。
+
 ## 开发
 
 运行测试：
